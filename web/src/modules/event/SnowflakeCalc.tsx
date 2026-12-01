@@ -5,19 +5,19 @@ import {
   BASE_LOW,
   CATCH_MAX,
   CATCH_PER_LEVEL,
-  GOLD_LEVEL0_COST,
   GOLD_MAX,
-  GOLD_PER_LEVEL,
+  GOLD_MULT_LEVEL0_COST,
+  GOLD_MULT_MAX,
   SNOW_MAX,
   catchCost,
   expectedFlakes,
-  goldenHourSpread,
+  goldCost,
+  goldValue,
   incomePerHour,
   parseLevel,
   snowCost,
   snowRate,
   upgradeStats,
-  type GoldenSpread,
   type UpgradeStats,
 } from "../../lib/event/snowflake";
 import "./snowflake.css";
@@ -26,10 +26,11 @@ type SnowflakeState = {
   catchLevel: string;
   snowLevel: string;
   goldLevel: string;
+  multLevel: string;
 };
 
-const STORAGE_KEY = "obeliskfarm:web:snowflake_levels:v1";
-const DEFAULT_STATE: SnowflakeState = { catchLevel: "8", snowLevel: "9", goldLevel: "0" };
+const STORAGE_KEY = "obeliskfarm:web:snowflake_levels:v2";
+const DEFAULT_STATE: SnowflakeState = { catchLevel: "8", snowLevel: "9", goldLevel: "1", multLevel: "0" };
 
 function fmt(value: number | null, digits = 2): string {
   if (value == null || !Number.isFinite(value)) return "—";
@@ -57,11 +58,12 @@ export function SnowflakeCalc() {
   const catchLevel = parseLevel(state.catchLevel, CATCH_MAX);
   const snowLevel = parseLevel(state.snowLevel, SNOW_MAX);
   const goldLevel = parseLevel(state.goldLevel, GOLD_MAX);
-  const ready = catchLevel != null && snowLevel != null && goldLevel != null;
+  const multLevel = parseLevel(state.multLevel, GOLD_MULT_MAX);
+  const ready = catchLevel != null && snowLevel != null && goldLevel != null && multLevel != null;
 
   const rate = ready ? snowRate(snowLevel) : 0;
   const catchChance = ready ? (CATCH_PER_LEVEL * catchLevel) / 100 : 0;
-  const flakes = ready ? expectedFlakes(goldLevel) : 1;
+  const flakes = ready ? expectedFlakes(goldLevel, multLevel) : 1;
   const current = ready ? incomePerHour(rate, flakes, catchChance) : 0;
 
   const catchStats =
@@ -73,18 +75,19 @@ export function SnowflakeCalc() {
       ? upgradeStats(current, incomePerHour(snowRate(snowLevel + 1), flakes, catchChance), snowCost(snowLevel))
       : null;
   const goldStats =
-    ready && goldLevel === 0
-      ? upgradeStats(current, incomePerHour(rate, expectedFlakes(1), catchChance), GOLD_LEVEL0_COST)
-      : null;
-  const goldSpread =
     ready && goldLevel < GOLD_MAX
-      ? goldenHourSpread(incomePerHour(rate, 1, catchChance), GOLD_PER_LEVEL * (goldLevel + 1))
+      ? upgradeStats(current, incomePerHour(rate, expectedFlakes(goldLevel + 1, multLevel), catchChance), goldCost(goldLevel))
+      : null;
+  const multStats =
+    ready && multLevel === 0
+      ? upgradeStats(current, incomePerHour(rate, expectedFlakes(goldLevel, 1), catchChance), GOLD_MULT_LEVEL0_COST)
       : null;
 
   const options: Array<[string, UpgradeStats | null]> = [
     ["Auto Catch", catchStats],
     ["Snowfall", snowStats],
-    ["Golden", goldStats],
+    ["Golden chance", goldStats],
+    ["Golden multiplier", multStats],
   ];
   const winner = bestPer(options);
   const ranked = options.flatMap(([name, stats]) => (stats ? [[name, stats] as const] : []));
@@ -103,7 +106,7 @@ export function SnowflakeCalc() {
       const [secondName, second] = ranked.find(([name]) => !tied.includes(name))!;
       const rel =
         second.per > 0
-          ? `${fmt(best.per, 5)} vs ${fmt(second.per, 5)} for ${secondName} (${((best.per / second.per - 1) * 100).toFixed(1)}% more per snowflake).`
+          ? `${fmt(best.per, 3)} vs ${fmt(second.per, 3)} for ${secondName} (${((best.per / second.per - 1) * 100).toFixed(1)}% more per snowflake).`
           : `${secondName} does not increase income per snowflake spent.`;
       verdict = `Prefer ${bestName} on cost. ${rel}`;
       verdictWait = false;
@@ -127,13 +130,9 @@ export function SnowflakeCalc() {
         <div className="snowLevels">
           <LevelField label={`Auto Catch / ${CATCH_MAX}`} value={state.catchLevel} onChange={(value) => setLevel("catchLevel", value)} />
           <LevelField label={`Snowfall / ${SNOW_MAX}`} value={state.snowLevel} onChange={(value) => setLevel("snowLevel", value)} />
-          <LevelField label={`Golden / ${GOLD_MAX}`} value={state.goldLevel} onChange={(value) => setLevel("goldLevel", value)} />
+          <LevelField label={`Golden chance / ${GOLD_MAX}`} value={state.goldLevel} onChange={(value) => setLevel("goldLevel", value)} />
+          <LevelField label={`Golden value / ${GOLD_MULT_MAX}`} value={state.multLevel} onChange={(value) => setLevel("multLevel", value)} />
         </div>
-        <p className="snowState">
-          {ready
-            ? `Falls every ${fmt(BASE_LOW / rate, 1)}–${fmt(BASE_HIGH / rate, 1)} s    catch ${CATCH_PER_LEVEL * catchLevel}%    golden ${GOLD_PER_LEVEL * goldLevel * 100}%    now ${fmt(current)} / h`
-            : "Enter a whole level inside each cap."}
-        </p>
       </section>
 
       <div className="snowGrid">
@@ -158,11 +157,30 @@ export function SnowflakeCalc() {
           best={snowStats != null && snowStats.per === winner}
         />
         <Card
-          title="Next golden"
-          step={!ready ? "—" : goldLevel >= GOLD_MAX ? "Level capped" : goldLevel === 0 ? "0%  →  2%    worth 5×" : "Price ratio unknown past level 0"}
+          title="Next golden chance"
+          step={
+            !ready
+              ? "—"
+              : goldLevel >= GOLD_MAX
+                ? "Level capped"
+                : `${goldLevel * 2}%  →  ${(goldLevel + 1) * 2}% at ${goldValue(multLevel)}×`
+          }
           stats={goldStats}
           best={goldStats != null && goldStats.per === winner}
-          spread={goldSpread}
+        />
+        <Card
+          title="Next golden value"
+          step={
+            !ready
+              ? "—"
+              : multLevel >= GOLD_MULT_MAX
+                ? "Level capped"
+                : multLevel === 0
+                  ? `${goldValue(0)}×  →  ${goldValue(1)}× at ${goldLevel * 2}%`
+                  : "Price ratio unknown past level 0"
+          }
+          stats={multStats}
+          best={multStats != null && multStats.per === winner}
         />
       </div>
 
@@ -184,14 +202,14 @@ function LevelField(props: { label: string; value: string; onChange: (value: str
   );
 }
 
-function Card(props: { title: string; step: string; stats: UpgradeStats | null; best: boolean; spread?: GoldenSpread | null }) {
+function Card(props: { title: string; step: string; stats: UpgradeStats | null; best: boolean }) {
   return (
     <section className={props.best ? "snowPanel snowCard isBest" : "snowPanel snowCard"}>
       <h2>{props.title}</h2>
       <p className="snowStep">{props.step}</p>
       <div className={props.best ? "snowMetric isBest" : "snowMetric"}>
         <div className="snowMetricLabel">Gain / snowflake spent</div>
-        <div className="snowMetricValue">{props.stats ? `${fmt(props.stats.per, 5)} / h` : "—"}</div>
+        <div className="snowMetricValue">{props.stats ? `${fmt(props.stats.per, 3)} / h` : "—"}</div>
       </div>
       <div className="snowRows">
         <div className="snowRow">
@@ -211,15 +229,6 @@ function Card(props: { title: string; step: string; stats: UpgradeStats | null; 
           <span>{props.stats && Number.isFinite(props.stats.pay) ? fmt(props.stats.pay) : "—"}</span>
         </div>
       </div>
-      {props.spread ? (
-        <div className="snowSpread">
-          <div className="snowSpreadLabel">Hourly spread</div>
-          <p>
-            80% of hours: {props.spread.low}–{props.spread.high} golden flakes ({fmt(props.spread.extraLow, 0)}–{fmt(props.spread.extraHigh, 0)} extra).
-          </p>
-          <p>{fmt(props.spread.emptyHours * 100, 1)}% of hours: none.</p>
-        </div>
-      ) : null}
     </section>
   );
 }
