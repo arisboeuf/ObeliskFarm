@@ -1,16 +1,33 @@
-"""Compare a catch-chance upgrade against a snowfall (spawn-rate) upgrade.
+"""Compare the next snowflake upgrades from owned levels alone.
 
-Income per hour = (3600 / mean spawn interval) * flakes per spawn * catch chance.
-The mean interval is the midpoint of the lower and upper spawn bounds.
-The snowfall upgrade raises spawn rate multiplicatively, or shortens the
-spawn interval by the same percent. Recommendation uses gain per snowflake
-spent (higher is better).
+Base spawn interval is 12–20 s. Snowfall level N adds N × 5% to that base
+rate, so the shown duration is 12–20 divided by (1 + 0.05 × level).
+Auto Catch level N is N × 4% catch chance. A golden level adds 2% chance
+that a flake pays 5×, and the same catch chance applies.
+Prices are round(10 × ratio^level). Golden is 100 at level 0 only.
 """
 
 from __future__ import annotations
 
+import math
 import tkinter as tk
 from tkinter import ttk
+
+BASE_LOW = 12.0
+BASE_HIGH = 20.0
+CATCH_PER_LEVEL = 4.0
+SNOW_PER_LEVEL = 0.05
+GOLD_PER_LEVEL = 0.02
+GOLD_VALUE = 5.0
+GOLD_LEVEL0_COST = 100
+CATCH_MAX = 25
+SNOW_MAX = 20
+GOLD_MAX = 15
+
+CATCH_COST_BASE = 10.0
+CATCH_COST_RATIO = 1.4
+SNOW_COST_BASE = 10.0
+SNOW_COST_RATIO = 1.25
 
 BG = "#F4F6F8"
 CARD = "#FFFFFF"
@@ -26,26 +43,40 @@ AMBER_EDGE = "#F9A825"
 MONO = ("Consolas", 11)
 
 
-def parse_decimal(text: str) -> float | None:
-    raw = text.strip().replace(",", ".")
-    if raw in {"", ".", "-", "-."}:
+def parse_level(text: str, maximum: int) -> int | None:
+    raw = text.strip()
+    if not raw.isdigit():
         return None
-    try:
-        return float(raw)
-    except ValueError:
+    level = int(raw)
+    if level < 0 or level > maximum:
         return None
+    return level
 
 
-def income_per_hour(interval_s: float, flakes: float, catch: float) -> float:
-    if interval_s <= 0 or flakes < 0 or catch < 0:
+def income_per_hour(base_mean: float, rate: float, flakes: float, catch: float) -> float:
+    if base_mean <= 0 or rate <= 0 or flakes < 0 or catch < 0:
         return 0.0
-    return (3600.0 / interval_s) * flakes * catch
+    return (3600.0 / base_mean) * rate * flakes * catch
 
 
 def fmt(value: float | None, digits: int = 2) -> str:
     if value is None:
         return "—"
     return f"{value:.{digits}f}"
+
+
+def level_cost(base: float, ratio: float, level: int) -> int:
+    """Shop price at a given owned level: round(base × ratio^level)."""
+    return int(math.floor(base * ratio**level + 0.5))
+
+
+def snow_rate(level: int) -> float:
+    return 1.0 + SNOW_PER_LEVEL * level
+
+
+def expected_flakes(gold_level: int) -> float:
+    chance = GOLD_PER_LEVEL * gold_level
+    return (1.0 - chance) + chance * GOLD_VALUE
 
 
 class Calculator(tk.Tk):
@@ -55,28 +86,12 @@ class Calculator(tk.Tk):
         self.configure(background=BG)
         self.resizable(False, False)
 
-        self.interval_low = tk.StringVar(value="10.4")
-        self.interval_high = tk.StringVar(value="17.4")
-        self.flakes = tk.StringVar(value="1")
-        self.catch = tk.StringVar(value="24")
-        self.catch_cost = tk.StringVar(value="75")
-        self.catch_next = tk.StringVar(value="28")
-        self.snow_cost = tk.StringVar(value="20")
-        self.snow_pct = tk.StringVar(value="5")
-        self.snow_mode = tk.StringVar(value="rate")
+        self.catch_level = tk.StringVar(value="8")
+        self.snow_level = tk.StringVar(value="9")
+        self.gold_level = tk.StringVar(value="0")
 
         self._build()
-        for var in (
-            self.interval_low,
-            self.interval_high,
-            self.flakes,
-            self.catch,
-            self.catch_cost,
-            self.catch_next,
-            self.snow_cost,
-            self.snow_pct,
-            self.snow_mode,
-        ):
+        for var in (self.catch_level, self.snow_level, self.gold_level):
             var.trace_add("write", lambda *_: self.refresh())
         self.refresh()
         self.after(0, self._place)
@@ -101,52 +116,46 @@ class Calculator(tk.Tk):
         style.configure("Card.TLabel", background=CARD, foreground=INK, font=("Segoe UI", 10))
         style.configure("Head.TLabel", background=CARD, foreground=INK, font=("Segoe UI", 11, "bold"))
         style.configure("Num.TLabel", background=CARD, foreground=INK, font=MONO)
-        style.configure("Win.TLabel", background=GREEN, foreground=GREEN_EDGE, font=("Segoe UI", 10, "bold"))
-        style.configure("Tie.TLabel", background=AMBER, foreground="#8D6E00", font=("Segoe UI", 10, "bold"))
-        style.configure("TRadiobutton", background=CARD, foreground=INK, font=("Segoe UI", 9))
         style.configure("TEntry", font=MONO)
         root.configure(style="App.TFrame")
 
         ttk.Label(root, text="Snowflake upgrade calculator", style="App.TLabel", font=("Segoe UI", 14, "bold")).grid(
-            row=0, column=0, columnspan=2, sticky="w"
+            row=0, column=0, columnspan=3, sticky="w"
         )
         ttk.Label(
             root,
-            text="Ranked by gain per snowflake spent. Raw gain/h ignores the different costs.",
+            text="Enter owned levels. Duration, catch chance, and price follow from the level.",
             style="Muted.TLabel",
-        ).grid(row=1, column=0, columnspan=2, sticky="w", pady=(2, 10))
+        ).grid(row=1, column=0, columnspan=3, sticky="w", pady=(2, 10))
 
-        base = self._card(root, 2, 0, columnspan=2)
-        ttk.Label(base, text="Current spawn", style="Head.TLabel").grid(row=0, column=0, columnspan=4, sticky="w")
-        self._field(base, 1, 0, "Lower interval (s)", self.interval_low)
-        self._field(base, 1, 2, "Upper interval (s)", self.interval_high)
-        self._field(base, 2, 0, "Flakes / spawn", self.flakes)
-        self._field(base, 2, 2, "Catch chance (%)", self.catch)
-        self.mean_lbl = ttk.Label(base, text="", style="Num.TLabel")
-        self.mean_lbl.grid(row=3, column=0, columnspan=2, sticky="w", pady=(8, 0))
-        self.current_lbl = ttk.Label(base, text="", style="Num.TLabel")
-        self.current_lbl.grid(row=3, column=2, columnspan=2, sticky="w", padx=(8, 0), pady=(8, 0))
+        base = self._card(root, 2, 0, columnspan=3)
+        ttk.Label(base, text="Owned levels", style="Head.TLabel").grid(row=0, column=0, columnspan=6, sticky="w")
+        self._field(base, 1, 0, f"Auto Catch  / {CATCH_MAX}", self.catch_level)
+        self._field(base, 1, 2, f"Snowfall  / {SNOW_MAX}", self.snow_level)
+        self._field(base, 1, 4, f"Golden  / {GOLD_MAX}", self.gold_level)
+        self.state_lbl = ttk.Label(base, text="", style="Num.TLabel")
+        self.state_lbl.grid(row=2, column=0, columnspan=6, sticky="w", pady=(8, 0))
 
         left = self._card(root, 3, 0, padx=(0, 6))
-        ttk.Label(left, text="Next catch upgrade", style="Head.TLabel").grid(row=0, column=0, columnspan=2, sticky="w")
-        self._field(left, 1, 0, "Cost (snowflakes)", self.catch_cost, span=2)
-        self._field(left, 2, 0, "New catch chance (%)", self.catch_next, span=2)
+        ttk.Label(left, text="Next auto catch", style="Head.TLabel").grid(row=0, column=0, columnspan=2, sticky="w")
         self.catch_step = ttk.Label(left, text="", style="Num.TLabel")
-        self.catch_step.grid(row=3, column=0, columnspan=2, sticky="w", pady=(6, 0))
-        self.catch_rows = self._result_block(left, 4)
+        self.catch_step.grid(row=1, column=0, columnspan=2, sticky="w", pady=(6, 0))
+        self.catch_rows = self._result_block(left, 2)
 
-        right = self._card(root, 3, 1, padx=(6, 0))
-        ttk.Label(right, text="Snowfall", style="Head.TLabel").grid(row=0, column=0, columnspan=2, sticky="w")
-        self._field(right, 1, 0, "Cost (snowflakes)", self.snow_cost, span=2)
-        self._field(right, 2, 0, "Bonus (%)", self.snow_pct, span=2)
-        mode = ttk.Frame(right, style="Card.TFrame")
-        mode.grid(row=3, column=0, columnspan=2, sticky="w", pady=(6, 0))
-        ttk.Radiobutton(mode, text="Spawn rate × (1 + bonus)", value="rate", variable=self.snow_mode).pack(anchor="w")
-        ttk.Radiobutton(mode, text="Interval × (1 − bonus)", value="interval", variable=self.snow_mode).pack(anchor="w")
-        self.snow_rows = self._result_block(right, 5)
+        mid = self._card(root, 3, 1, padx=(6, 6))
+        ttk.Label(mid, text="Next snowfall", style="Head.TLabel").grid(row=0, column=0, columnspan=2, sticky="w")
+        self.snow_step = ttk.Label(mid, text="", style="Num.TLabel")
+        self.snow_step.grid(row=1, column=0, columnspan=2, sticky="w", pady=(6, 0))
+        self.snow_rows = self._result_block(mid, 2)
+
+        right = self._card(root, 3, 2, padx=(6, 0))
+        ttk.Label(right, text="Next golden", style="Head.TLabel").grid(row=0, column=0, columnspan=2, sticky="w")
+        self.gold_step = ttk.Label(right, text="", style="Num.TLabel")
+        self.gold_step.grid(row=1, column=0, columnspan=2, sticky="w", pady=(6, 0))
+        self.gold_rows = self._result_block(right, 2)
 
         banner = tk.Frame(root, background=GREEN, highlightbackground=GREEN_EDGE, highlightthickness=1)
-        banner.grid(row=4, column=0, columnspan=2, sticky="ew", pady=(10, 0))
+        banner.grid(row=4, column=0, columnspan=3, sticky="ew", pady=(2, 0))
         self.verdict = tk.Label(
             banner,
             text="",
@@ -168,10 +177,10 @@ class Calculator(tk.Tk):
         inner.pack(fill="both", expand=True)
         return inner
 
-    def _field(self, parent: ttk.Frame, row: int, col: int, label: str, var: tk.StringVar, span: int = 1) -> None:
+    def _field(self, parent: ttk.Frame, row: int, col: int, label: str, var: tk.StringVar) -> None:
         ttk.Label(parent, text=label, style="Card.TLabel").grid(row=row, column=col, sticky="w", pady=(8, 0))
-        entry = ttk.Entry(parent, textvariable=var, width=12, justify="right")
-        entry.grid(row=row, column=col + 1, sticky="ew", padx=(8, 12 if span == 1 else 0), pady=(8, 0))
+        entry = ttk.Entry(parent, textvariable=var, width=8, justify="right")
+        entry.grid(row=row, column=col + 1, sticky="w", padx=(8, 16), pady=(8, 0))
 
     def _result_block(self, parent: ttk.Frame, start: int) -> dict[str, tk.Widget]:
         rows: dict[str, tk.Widget] = {}
@@ -193,6 +202,7 @@ class Calculator(tk.Tk):
         rows["per"] = per
 
         secondary = (
+            ("cost", "Cost"),
             ("gain", "Raw gain / h"),
             ("new", "New income / h"),
             ("pay", "Payback (h)"),
@@ -207,72 +217,89 @@ class Calculator(tk.Tk):
         return rows
 
     def refresh(self) -> None:
-        low = parse_decimal(self.interval_low.get())
-        high = parse_decimal(self.interval_high.get())
-        flakes = parse_decimal(self.flakes.get())
-        catch_pct = parse_decimal(self.catch.get())
-        catch_cost = parse_decimal(self.catch_cost.get())
-        catch_next = parse_decimal(self.catch_next.get())
-        snow_cost = parse_decimal(self.snow_cost.get())
-        snow_pct = parse_decimal(self.snow_pct.get())
+        catch_level = parse_level(self.catch_level.get(), CATCH_MAX)
+        snow_level = parse_level(self.snow_level.get(), SNOW_MAX)
+        gold_level = parse_level(self.gold_level.get(), GOLD_MAX)
+        ready = catch_level is not None and snow_level is not None and gold_level is not None
 
-        bounds_ok = low is not None and high is not None and low > 0 and high > 0
-        interval = (low + high) / 2.0 if bounds_ok else None
-        base_ok = (
-            interval is not None
-            and flakes is not None
-            and flakes >= 0
-            and catch_pct is not None
-            and 0 <= catch_pct <= 100
+        base_mean = (BASE_LOW + BASE_HIGH) / 2.0
+        if not ready:
+            self.state_lbl.configure(text="Enter a whole level inside each cap.")
+            self.catch_step.configure(text="—")
+            self.snow_step.configure(text="—")
+            self.gold_step.configure(text="—")
+            for rows in (self.catch_rows, self.snow_rows, self.gold_rows):
+                self._paint(rows, None)
+            self._verdict(())
+            return
+
+        rate = snow_rate(snow_level)
+        catch = CATCH_PER_LEVEL * catch_level / 100.0
+        flakes = expected_flakes(gold_level)
+        current = income_per_hour(base_mean, rate, flakes, catch)
+        low = BASE_LOW / rate
+        high = BASE_HIGH / rate
+        self.state_lbl.configure(
+            text=(
+                f"Falls every {fmt(low, 1)}–{fmt(high, 1)} s"
+                f"    catch {fmt(CATCH_PER_LEVEL * catch_level, 0)}%"
+                f"    golden {fmt(GOLD_PER_LEVEL * gold_level * 100, 0)}%"
+                f"    now {fmt(current)} / h"
+            )
         )
-        current = income_per_hour(interval, flakes, catch_pct / 100.0) if base_ok else None
-        self.mean_lbl.configure(text=f"Mean  {fmt(interval, 1)} s" if interval is not None else "Mean  —")
-        self.current_lbl.configure(text=f"Now  {fmt(current)} / h" if current is not None else "Now  —")
 
         catch_stats = None
-        if base_ok and catch_next is not None:
-            self.catch_step.configure(text=f"{fmt(catch_pct, 1)}%  →  {fmt(catch_next, 1)}%")
+        if catch_level < CATCH_MAX:
+            cost = level_cost(CATCH_COST_BASE, CATCH_COST_RATIO, catch_level)
+            new_catch = CATCH_PER_LEVEL * (catch_level + 1) / 100.0
+            new_income = income_per_hour(base_mean, rate, flakes, new_catch)
+            catch_stats = self._stats(current, new_income, cost)
+            self.catch_step.configure(
+                text=f"{fmt(CATCH_PER_LEVEL * catch_level, 0)}%  →  {fmt(CATCH_PER_LEVEL * (catch_level + 1), 0)}%"
+            )
         else:
-            self.catch_step.configure(text="—")
-        if (
-            base_ok
-            and catch_cost is not None
-            and catch_cost > 0
-            and catch_next is not None
-            and catch_next >= 0
-        ):
-            new_income = income_per_hour(interval, flakes, catch_next / 100.0)
-            catch_stats = self._stats(current, new_income, catch_cost)
+            self.catch_step.configure(text="Level capped")
+
         snow_stats = None
-        if base_ok and snow_cost is not None and snow_cost > 0 and snow_pct is not None:
-            factor = 1.0 + snow_pct / 100.0
-            if self.snow_mode.get() == "interval":
-                new_interval = interval * (1.0 - snow_pct / 100.0)
-                new_income = income_per_hour(new_interval, flakes, catch_pct / 100.0) if new_interval > 0 else None
-            else:
-                new_income = current * factor if factor > 0 else None
-            if new_income is not None:
-                snow_stats = self._stats(current, new_income, snow_cost)
-        catch_wins = (
-            catch_stats is not None
-            and snow_stats is not None
-            and catch_stats["per"] > snow_stats["per"] + 1e-9
+        if snow_level < SNOW_MAX:
+            cost = level_cost(SNOW_COST_BASE, SNOW_COST_RATIO, snow_level)
+            next_rate = snow_rate(snow_level + 1)
+            new_income = income_per_hour(base_mean, next_rate, flakes, catch)
+            snow_stats = self._stats(current, new_income, cost)
+            self.snow_step.configure(
+                text=f"{fmt(BASE_LOW / rate, 1)}–{fmt(BASE_HIGH / rate, 1)} s  →  {fmt(BASE_LOW / next_rate, 1)}–{fmt(BASE_HIGH / next_rate, 1)} s"
+            )
+        else:
+            self.snow_step.configure(text="Level capped")
+
+        gold_stats = None
+        if gold_level >= GOLD_MAX:
+            self.gold_step.configure(text="Level capped")
+        elif gold_level == 0:
+            new_flakes = expected_flakes(1)
+            new_income = income_per_hour(base_mean, rate, new_flakes, catch)
+            gold_stats = self._stats(current, new_income, GOLD_LEVEL0_COST)
+            self.gold_step.configure(text="0%  →  2%    worth 5×")
+        else:
+            self.gold_step.configure(text="Price ratio unknown past level 0")
+
+        options = (
+            ("Auto Catch", catch_stats),
+            ("Snowfall", snow_stats),
+            ("Golden", gold_stats),
         )
-        snow_wins = (
-            catch_stats is not None
-            and snow_stats is not None
-            and snow_stats["per"] > catch_stats["per"] + 1e-9
-        )
-        self._paint(self.catch_rows, catch_stats, winner=catch_wins)
-        self._paint(self.snow_rows, snow_stats, winner=snow_wins)
-        self._verdict(catch_stats, snow_stats)
+        best = self._best_per(options)
+        self._paint(self.catch_rows, catch_stats, winner=catch_stats is not None and catch_stats["per"] == best)
+        self._paint(self.snow_rows, snow_stats, winner=snow_stats is not None and snow_stats["per"] == best)
+        self._paint(self.gold_rows, gold_stats, winner=gold_stats is not None and gold_stats["per"] == best)
+        self._verdict(options)
 
     @staticmethod
     def _stats(current: float, new_income: float, cost: float) -> dict[str, float]:
         gain = new_income - current
         per = gain / cost
         pay = cost / gain if gain > 0 else float("inf")
-        return {"new": new_income, "gain": gain, "per": per, "pay": pay}
+        return {"new": new_income, "gain": gain, "per": per, "pay": pay, "cost": float(cost)}
 
     @staticmethod
     def _paint(rows: dict[str, tk.Widget], stats: dict[str, float] | None, winner: bool = False) -> None:
@@ -282,38 +309,52 @@ class Calculator(tk.Tk):
         per_text = "—" if stats is None else f"{fmt(stats['per'], 5)} / h"
         rows["per"].configure(text=per_text, background=bg, foreground=INK)
         if stats is None:
-            for key in ("new", "gain", "pay"):
+            for key in ("cost", "new", "gain", "pay"):
                 rows[key].configure(text="—")
             return
+        rows["cost"].configure(text=fmt(stats["cost"], 0))
         rows["new"].configure(text=fmt(stats["new"]))
         rows["gain"].configure(text=fmt(stats["gain"]))
         rows["pay"].configure(text=fmt(stats["pay"]) if stats["pay"] != float("inf") else "—")
 
-    def _verdict(self, catch: dict[str, float] | None, snow: dict[str, float] | None) -> None:
-        if catch is None or snow is None:
-            text = "Enter positive costs and a valid spawn to compare."
-            bg, fg, edge = AMBER, "#8D6E00", AMBER_EDGE
-        elif abs(catch["per"] - snow["per"]) < 1e-9:
-            text = "Tie. Both upgrades return the same gain per snowflake."
+    @staticmethod
+    def _best_per(options: tuple[tuple[str, dict[str, float] | None], ...]) -> float | None:
+        values = [stats["per"] for _, stats in options if stats is not None]
+        if not values:
+            return None
+        top = max(values)
+        leaders = [value for value in values if abs(value - top) <= 1e-9]
+        if len(leaders) != 1:
+            return None
+        return top
+
+    def _verdict(self, options: tuple[tuple[str, dict[str, float] | None], ...]) -> None:
+        ready = [(name, stats) for name, stats in options if stats is not None]
+        if len(ready) < 2:
+            text = "Enter owned levels inside each cap."
             bg, fg, edge = AMBER, "#8D6E00", AMBER_EDGE
         else:
-            winner, loser, wname, lname = (
-                (catch, snow, "Catch chance", "Snowfall")
-                if catch["per"] > snow["per"]
-                else (snow, catch, "Snowfall", "Catch chance")
-            )
-            if loser["per"] > 0:
-                extra = (winner["per"] / loser["per"] - 1.0) * 100.0
-                rel = (
-                    f"{fmt(winner['per'], 5)} vs {fmt(loser['per'], 5)} gain/h per snowflake "
-                    f"({extra:.1f}% more)."
-                )
-            elif loser["per"] == 0 and winner["per"] == 0:
-                rel = "Neither upgrade increases income per snowflake spent."
+            ready.sort(key=lambda item: item[1]["per"], reverse=True)
+            best_name, best = ready[0]
+            tied = [name for name, stats in ready if abs(stats["per"] - best["per"]) <= 1e-9]
+            if len(tied) > 1:
+                text = f"Tie on cost: {', '.join(tied)}."
+                bg, fg, edge = AMBER, "#8D6E00", AMBER_EDGE
+            elif best["per"] <= 0:
+                text = "No upgrade increases income per snowflake spent."
+                bg, fg, edge = AMBER, "#8D6E00", AMBER_EDGE
             else:
-                rel = f"{lname} does not increase income per snowflake spent."
-            text = f"Prefer {wname} on cost. {rel}"
-            bg, fg, edge = GREEN, GREEN_EDGE, GREEN_EDGE
+                second_name, second = next(item for item in ready if item[0] not in tied)
+                if second["per"] > 0:
+                    extra = (best["per"] / second["per"] - 1.0) * 100.0
+                    rel = (
+                        f"{fmt(best['per'], 5)} vs {fmt(second['per'], 5)} for {second_name} "
+                        f"({extra:.1f}% more per snowflake)."
+                    )
+                else:
+                    rel = f"{second_name} does not increase income per snowflake spent."
+                text = f"Prefer {best_name} on cost. {rel}"
+                bg, fg, edge = GREEN, GREEN_EDGE, GREEN_EDGE
         self.banner.configure(background=bg, highlightbackground=edge)
         self.verdict.configure(text=text, background=bg, foreground=fg)
 

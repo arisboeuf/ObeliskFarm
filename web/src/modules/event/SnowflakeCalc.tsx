@@ -84,10 +84,10 @@ export function SnowflakeCalc() {
       : null;
 
   const options: Array<[string, UpgradeStats | null]> = [
-    ["Auto Catch", catchStats],
-    ["Snowfall", snowStats],
-    ["Golden chance", goldStats],
-    ["Golden multiplier", multStats],
+    ["+4% Snowflake Auto Catch", catchStats],
+    ["+5% Snowfall Rate", snowStats],
+    ["+2% Golden Snowflakes", goldStats],
+    ["+1x Golden Snowflake Multiplier", multStats],
   ];
   const winner = bestPer(options);
   const ranked = options.flatMap(([name, stats]) => (stats ? [[name, stats] as const] : []));
@@ -123,29 +123,30 @@ export function SnowflakeCalc() {
         Snowflake upgrade calculator <span className="snowWip">Work-In-Progress</span>
       </h1>
       <p className="snowGoal">Goal: Maximize Snowflake gains without tapping</p>
-      <p className="snowHint">Enter owned levels. Duration, catch chance, and price follow from the level.</p>
+      <p className="snowNow">
+        <span className="snowFlake" aria-hidden="true">
+          ❄️
+        </span>
+        <span className="snowNowValue">{ready ? fmt(current) : "—"}</span>
+        <span className="snowNowUnit">/ h</span>
+        <span className="snowNowLabel">Auto Catch</span>
+      </p>
 
-      <section className="snowPanel">
-        <h2>Owned levels</h2>
-        <div className="snowLevels">
-          <LevelField label={`Auto Catch / ${CATCH_MAX}`} value={state.catchLevel} onChange={(value) => setLevel("catchLevel", value)} />
-          <LevelField label={`Snowfall / ${SNOW_MAX}`} value={state.snowLevel} onChange={(value) => setLevel("snowLevel", value)} />
-          <LevelField label={`Golden chance / ${GOLD_MAX}`} value={state.goldLevel} onChange={(value) => setLevel("goldLevel", value)} />
-          <LevelField label={`Golden value / ${GOLD_MULT_MAX}`} value={state.multLevel} onChange={(value) => setLevel("multLevel", value)} />
-        </div>
-      </section>
-
-      <div className="snowGrid">
+      <div className="snowStack">
         <Card
-          title="Next auto catch"
-          step={
-            !ready ? "—" : catchLevel >= CATCH_MAX ? "Level capped" : `${CATCH_PER_LEVEL * catchLevel}%  →  ${CATCH_PER_LEVEL * (catchLevel + 1)}%`
-          }
+          label="+4% Snowflake Auto Catch"
+          max={CATCH_MAX}
+          value={state.catchLevel}
+          onChange={(value) => setLevel("catchLevel", value)}
+          step={!ready ? "—" : catchLevel >= CATCH_MAX ? "Level capped" : `${CATCH_PER_LEVEL * catchLevel}%  →  ${CATCH_PER_LEVEL * (catchLevel + 1)}%`}
           stats={catchStats}
           best={catchStats != null && catchStats.per === winner}
         />
         <Card
-          title="Next snowfall"
+          label="+5% Snowfall Rate"
+          max={SNOW_MAX}
+          value={state.snowLevel}
+          onChange={(value) => setLevel("snowLevel", value)}
           step={
             !ready
               ? "—"
@@ -157,7 +158,10 @@ export function SnowflakeCalc() {
           best={snowStats != null && snowStats.per === winner}
         />
         <Card
-          title="Next golden chance"
+          label="+2% Golden Snowflakes"
+          max={GOLD_MAX}
+          value={state.goldLevel}
+          onChange={(value) => setLevel("goldLevel", value)}
           step={
             !ready
               ? "—"
@@ -169,7 +173,10 @@ export function SnowflakeCalc() {
           best={goldStats != null && goldStats.per === winner}
         />
         <Card
-          title="Next golden value"
+          label="+1x Golden Snowflake Multiplier"
+          max={GOLD_MULT_MAX}
+          value={state.multLevel}
+          onChange={(value) => setLevel("multLevel", value)}
           step={
             !ready
               ? "—"
@@ -189,46 +196,53 @@ export function SnowflakeCalc() {
   );
 }
 
-function LevelField(props: { label: string; value: string; onChange: (value: string) => void }) {
+function LevelField(props: { label: string; max: number; value: string; onChange: (value: string) => void }) {
+  const level = parseLevel(props.value, props.max);
+  function step(delta: number) {
+    const base = level ?? 0;
+    const next = Math.min(props.max, Math.max(0, base + delta));
+    props.onChange(String(next));
+  }
   return (
     <div className="snowField">
-      <label>{props.label}</label>
-      <input
-        inputMode="numeric"
-        value={props.value}
-        onChange={(event) => props.onChange(event.target.value)}
-      />
+      <div className="snowStepper">
+        <button type="button" className="btn btnSecondary snowStepBtn" onClick={() => step(-1)} disabled={level != null && level <= 0} aria-label={`Decrease ${props.label}`}>
+          −
+        </button>
+        <input inputMode="numeric" value={props.value} aria-label={`${props.label} level`} onChange={(event) => props.onChange(event.target.value)} />
+        <span className="snowLvlSep">/</span>
+        <span className="snowLvlMax">{props.max}</span>
+        <button type="button" className="btn snowStepBtn" onClick={() => step(1)} disabled={level != null && level >= props.max} aria-label={`Increase ${props.label}`}>
+          +
+        </button>
+      </div>
     </div>
   );
 }
 
-function Card(props: { title: string; step: string; stats: UpgradeStats | null; best: boolean }) {
+function Card(props: {
+  label: string;
+  max: number;
+  value: string;
+  onChange: (value: string) => void;
+  step: string;
+  stats: UpgradeStats | null;
+  best: boolean;
+}) {
   return (
     <section className={props.best ? "snowPanel snowCard isBest" : "snowPanel snowCard"}>
-      <h2>{props.title}</h2>
-      <p className="snowStep">{props.step}</p>
-      <div className={props.best ? "snowMetric isBest" : "snowMetric"}>
-        <div className="snowMetricLabel">Gain / snowflake spent</div>
-        <div className="snowMetricValue">{props.stats ? `${fmt(props.stats.per, 3)} / h` : "—"}</div>
+      <div className="snowCardHead">
+        <h2>{props.label}</h2>
+        <span className="snowPer">
+          {props.stats ? `+${fmt(props.stats.per, 3)}` : "—"}
+          <span className="snowPerUnit"> / h</span>
+        </span>
+        <LevelField label={props.label} max={props.max} value={props.value} onChange={props.onChange} />
       </div>
-      <div className="snowRows">
-        <div className="snowRow">
-          <span>Cost</span>
-          <span>{props.stats ? fmt(props.stats.cost, 0) : "—"}</span>
-        </div>
-        <div className="snowRow">
-          <span>Raw gain / h</span>
-          <span>{props.stats ? fmt(props.stats.gain) : "—"}</span>
-        </div>
-        <div className="snowRow">
-          <span>New income / h</span>
-          <span>{props.stats ? fmt(props.stats.nextIncome) : "—"}</span>
-        </div>
-        <div className="snowRow">
-          <span>Payback (h)</span>
-          <span>{props.stats && Number.isFinite(props.stats.pay) ? fmt(props.stats.pay) : "—"}</span>
-        </div>
-      </div>
+      <p className="snowStep">
+        <span>{props.step}</span>
+        <span>cost {props.stats ? fmt(props.stats.cost, 0) : "—"}</span>
+      </p>
     </section>
   );
 }
