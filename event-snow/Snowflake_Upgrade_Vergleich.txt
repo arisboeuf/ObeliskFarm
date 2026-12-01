@@ -1,0 +1,19 @@
+SNOWFLAKE-UPGRADE-VERGLEICH
+
+Annahme: mittleres Spawn-Intervall 13,9 Sekunden; ein Snowflake pro Spawn; Rate steigt multiplikativ um 5 %.
+
+Aktuell: 3600 / 13,9 * 0,20 = 51,80 Snowflakes/Stunde.
+
+Fangchance-Upgrade (54 Snowflakes):
+20 % -> 24 % Fangchance (+4 Prozentpunkte, relativ +20 %).
+Neues Einkommen: 62,16/h; Zugewinn: 10,36/h.
+Zugewinn pro investierter Snowflake: 0,19185/h.
+Amortisation: 5,21 Stunden.
+
+Snowfall-Upgrade (20 Snowflakes):
+Spawn-Rate +5 %, Fangchance unveraendert.
+Neues Einkommen: 54,39/h; Zugewinn: 2,59/h.
+Zugewinn pro investierter Snowflake: 0,12950/h.
+Amortisation: 7,72 Stunden.
+
+FAZIT: Fangchance bevorzugen. Vierfacher absoluter Einkommenszuwachs und rund 48,15 % mehr Zugewinn pro investierter Snowflake. Bei veraenderten Upgrade-Kosten erneut vergleichen. Falls das Spiel stattdessen das Spawn-Intervall um 5 % verkuerzt, bleibt die Empfehlung gleich.
