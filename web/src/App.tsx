@@ -3,7 +3,7 @@ import { assetUrl } from "./lib/assets";
 import { Tooltip } from "./components/Tooltip";
 import { eventButtonIconPath } from "./lib/event/icons";
 import { loadJson, saveJson } from "./lib/storage";
-import { EventSim } from "./modules/event/EventSim";
+import { EventPage } from "./modules/event/EventPage";
 import { ArchSim } from "./modules/arch/ArchSim";
 import { GemEv } from "./modules/gemev/GemEv";
 import { Stargazing } from "./modules/stargazing/Stargazing";
@@ -130,7 +130,7 @@ export function App() {
   const modules = useMemo(
     () =>
       [
-        { id: "event" as const, label: "Event Simulator", icon: "sprites/event/event_button.png" },
+        { id: "event" as const, label: "Snowflakes", icon: "sprites/event/event_button.png" },
         { id: "arch" as const, label: "Archaeology Simulator", icon: "sprites/archaeology/archaeology.png" },
         { id: "gemev" as const, label: "Gem EV Calculator", icon: "sprites/common/gem.png" },
         { id: "bombs" as const, label: "Bombs", icon: "sprites/event/gembomb.png" },
@@ -313,7 +313,7 @@ export function App() {
       ) : active === "bombs" ? (
         <Bombs />
       ) : active === "event" ? (
-        <EventSim />
+        <EventPage />
       ) : active === "arch" ? (
         <ArchSim />
       ) : active === "drone" ? (

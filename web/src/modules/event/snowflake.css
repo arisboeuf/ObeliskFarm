@@ -1,0 +1,234 @@
+.snowPage {
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 10px 12px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.snowTitle {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.snowWip {
+  margin-left: 8px;
+  color: #ef6c00;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.snowGoal {
+  margin: 0;
+  color: #ef6c00;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.snowHint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.snowPanel {
+  background: var(--panel);
+  border: 1px solid var(--ridge);
+  padding: 8px;
+}
+
+.snowPanel > h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.snowLevels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-top: 6px;
+}
+
+.snowField {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.snowField label {
+  font-size: 13px;
+}
+
+.snowField input {
+  width: 64px;
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  background: #fff;
+  color: var(--text);
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.snowState {
+  margin: 8px 0 0;
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+}
+
+.snowGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.snowCard h2 {
+  margin-bottom: 4px;
+}
+
+@property --snow-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+.snowPanel.snowCard.isBest {
+  border: 2px solid transparent;
+  background:
+    linear-gradient(var(--panel), var(--panel)) padding-box,
+    conic-gradient(from var(--snow-angle), #2e7d32 0deg 36deg, rgba(46, 125, 50, 0.28) 36deg 360deg) border-box;
+  animation: snowTrace 3.2s linear infinite;
+}
+
+@keyframes snowTrace {
+  to {
+    --snow-angle: 360deg;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .snowPanel.snowCard.isBest {
+    animation: none;
+    border: 1px solid #2e7d32;
+    background: var(--panel);
+  }
+}
+
+.snowStep {
+  margin: 0;
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+}
+
+.snowMetric {
+  margin-top: 8px;
+  padding: 6px 8px;
+  background: #e3f2fd;
+  border: 1px solid #1976d2;
+}
+
+.snowMetric.isBest {
+  background: #e8f5e9;
+  border-color: #2e7d32;
+}
+
+.snowMetricLabel {
+  font-size: 12px;
+  font-weight: 700;
+  color: #1976d2;
+}
+
+.snowMetric.isBest .snowMetricLabel {
+  color: #2e7d32;
+}
+
+.snowMetricValue {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 18px;
+}
+
+.snowRows {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.snowRow {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.snowRow span:last-child {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.snowSpread {
+  margin-top: 8px;
+  padding: 6px 8px;
+  background: #fff3e0;
+  border: 1px solid #ef6c00;
+  font-size: 12px;
+}
+
+.snowSpreadLabel {
+  margin-bottom: 2px;
+  color: #ef6c00;
+  font-weight: 700;
+}
+
+.snowSpread p {
+  margin: 0;
+}
+
+.snowVerdict {
+  padding: 8px 10px;
+  background: #e8f5e9;
+  border: 1px solid #2e7d32;
+  color: #2e7d32;
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.snowVerdict.isWait {
+  background: #fff8e1;
+  border-color: #f9a825;
+  color: #8d6e00;
+}
+
+.eventOld {
+  margin: 8px auto 0;
+  max-width: 1400px;
+  padding: 0 12px 24px;
+}
+
+.eventOldToggle {
+  border: 1px solid var(--border);
+  background: #fff;
+  color: var(--muted);
+  padding: 4px 8px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.eventOldToggle.isOn {
+  color: var(--text);
+  border-color: #1976d2;
+  background: #e3f2fd;
+}
+
+@media (max-width: 800px) {
+  .snowGrid {
+    grid-template-columns: 1fr;
+  }
+}
