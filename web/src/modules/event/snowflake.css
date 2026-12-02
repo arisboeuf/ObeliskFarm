@@ -150,6 +150,24 @@
   line-height: 1.2;
 }
 
+.snowCard.isGold {
+  background: linear-gradient(180deg, #fffaf0, #fff);
+  border-color: #ead9a8;
+}
+
+.snowCard.isRain {
+  background: linear-gradient(
+    90deg,
+    rgba(229, 57, 53, 0.05),
+    rgba(251, 140, 0, 0.05),
+    rgba(249, 168, 37, 0.06),
+    rgba(67, 160, 71, 0.05),
+    rgba(30, 136, 229, 0.05),
+    rgba(142, 36, 170, 0.05)
+  );
+  border-color: #e4dced;
+}
+
 @property --snow-angle {
   syntax: "<angle>";
   inherits: false;
@@ -162,6 +180,26 @@
     linear-gradient(var(--panel), var(--panel)) padding-box,
     conic-gradient(from var(--snow-angle), #2e7d32 0deg 36deg, rgba(46, 125, 50, 0.28) 36deg 360deg) border-box;
   animation: snowTrace 3.2s linear infinite;
+}
+
+.snowPanel.snowCard.isGold.isBest {
+  background:
+    linear-gradient(180deg, #fffaf0, #fff) padding-box,
+    conic-gradient(from var(--snow-angle), #2e7d32 0deg 36deg, rgba(46, 125, 50, 0.28) 36deg 360deg) border-box;
+}
+
+.snowPanel.snowCard.isRain.isBest {
+  background:
+    linear-gradient(
+      90deg,
+      rgba(229, 57, 53, 0.05),
+      rgba(251, 140, 0, 0.05),
+      rgba(249, 168, 37, 0.06),
+      rgba(67, 160, 71, 0.05),
+      rgba(30, 136, 229, 0.05),
+      rgba(142, 36, 170, 0.05)
+    ) padding-box,
+    conic-gradient(from var(--snow-angle), #2e7d32 0deg 36deg, rgba(46, 125, 50, 0.28) 36deg 360deg) border-box;
 }
 
 @keyframes snowTrace {

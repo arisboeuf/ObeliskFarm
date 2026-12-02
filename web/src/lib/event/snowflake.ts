@@ -7,7 +7,11 @@ export const SNOW_PER_LEVEL = 0.05;
 export const GOLD_PER_LEVEL = 0.02;
 export const GOLD_VALUE_BASE = 5;
 export const GOLD_MULT_MAX = 10;
-export const GOLD_MULT_LEVEL0_COST = 250;
+export const RAIN_PER_LEVEL = 0.01;
+export const RAIN_MULT_BASE = 5;
+export const RAIN_MAX = 10;
+export const RAIN_MULT_MAX = 15;
+export const RAIN_MULT_LEVEL0_COST = 1000;
 export const CATCH_MAX = 25;
 export const SNOW_MAX = 20;
 export const GOLD_MAX = 15;
@@ -18,6 +22,8 @@ const SNOW_COST_BASE = 10;
 const SNOW_COST_RATIO = 1.25;
 const GOLD_COST_BASE = 100;
 const GOLD_COST_RATIO = 1.4;
+const GOLD_MULT_COST_BASE = 250;
+const RAIN_COST_BASE = 500;
 
 export function levelCost(base: number, ratio: number, level: number): number {
   return Math.floor(base * ratio ** level + 0.5);
@@ -35,18 +41,37 @@ export function goldCost(level: number): number {
   return levelCost(GOLD_COST_BASE, GOLD_COST_RATIO, level);
 }
 
+export function goldMultCost(level: number): number {
+  return levelCost(GOLD_MULT_COST_BASE, GOLD_COST_RATIO, level);
+}
+
+export function rainCost(level: number): number {
+  return levelCost(RAIN_COST_BASE, GOLD_COST_RATIO, level);
+}
+
 export function goldValue(multiplierLevel: number): number {
   return GOLD_VALUE_BASE + multiplierLevel;
+}
+
+export function rainMult(multiplierLevel: number): number {
+  return RAIN_MULT_BASE + multiplierLevel;
+}
+
+export function rainWorth(goldMult: number, rainMultiplierLevel: number): number {
+  return goldValue(goldMult) * rainMult(rainMultiplierLevel);
 }
 
 export function snowRate(level: number): number {
   return 1 + SNOW_PER_LEVEL * level;
 }
 
-export function expectedFlakes(goldLevel: number, multiplierLevel = 0): number {
-  const chance = GOLD_PER_LEVEL * goldLevel;
-  const value = goldValue(multiplierLevel);
-  return 1 - chance + chance * value;
+/** Rainbow is a crit of a golden flake, so it only rolls after Golden hits. */
+export function expectedFlakes(goldLevel: number, goldMult = 0, rainLevel = 0, rainMult = 0): number {
+  const goldChance = GOLD_PER_LEVEL * goldLevel;
+  const rainChance = Math.min(RAIN_PER_LEVEL * rainLevel, goldChance);
+  const goldOnly = goldChance - rainChance;
+  const gold = goldValue(goldMult);
+  return (1 - goldChance) + goldOnly * gold + rainChance * rainWorth(goldMult, rainMult);
 }
 
 export function incomePerHour(rate: number, flakes: number, catchChance: number): number {

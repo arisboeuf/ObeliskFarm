@@ -6,15 +6,21 @@ import {
   CATCH_MAX,
   CATCH_PER_LEVEL,
   GOLD_MAX,
-  GOLD_MULT_LEVEL0_COST,
   GOLD_MULT_MAX,
+  RAIN_MAX,
+  RAIN_MULT_LEVEL0_COST,
+  RAIN_MULT_MAX,
   SNOW_MAX,
   catchCost,
   expectedFlakes,
   goldCost,
+  goldMultCost,
   goldValue,
   incomePerHour,
   parseLevel,
+  rainCost,
+  rainMult,
+  rainWorth,
   snowCost,
   snowRate,
   upgradeStats,
@@ -27,10 +33,19 @@ type SnowflakeState = {
   snowLevel: string;
   goldLevel: string;
   multLevel: string;
+  rainLevel: string;
+  rainMultLevel: string;
 };
 
-const STORAGE_KEY = "obeliskfarm:web:snowflake_levels:v2";
-const DEFAULT_STATE: SnowflakeState = { catchLevel: "8", snowLevel: "9", goldLevel: "1", multLevel: "0" };
+const STORAGE_KEY = "obeliskfarm:web:snowflake_levels:v3";
+const DEFAULT_STATE: SnowflakeState = {
+  catchLevel: "11",
+  snowLevel: "12",
+  goldLevel: "3",
+  multLevel: "1",
+  rainLevel: "1",
+  rainMultLevel: "0",
+};
 
 function fmt(value: number | null, digits = 2): string {
   if (value == null || !Number.isFinite(value)) return "—";
@@ -59,11 +74,14 @@ export function SnowflakeCalc() {
   const snowLevel = parseLevel(state.snowLevel, SNOW_MAX);
   const goldLevel = parseLevel(state.goldLevel, GOLD_MAX);
   const multLevel = parseLevel(state.multLevel, GOLD_MULT_MAX);
-  const ready = catchLevel != null && snowLevel != null && goldLevel != null && multLevel != null;
+  const rainLevel = parseLevel(state.rainLevel, RAIN_MAX);
+  const rainMultLevel = parseLevel(state.rainMultLevel, RAIN_MULT_MAX);
+  const ready =
+    catchLevel != null && snowLevel != null && goldLevel != null && multLevel != null && rainLevel != null && rainMultLevel != null;
 
   const rate = ready ? snowRate(snowLevel) : 0;
   const catchChance = ready ? (CATCH_PER_LEVEL * catchLevel) / 100 : 0;
-  const flakes = ready ? expectedFlakes(goldLevel, multLevel) : 1;
+  const flakes = ready ? expectedFlakes(goldLevel, multLevel, rainLevel, rainMultLevel) : 1;
   const current = ready ? incomePerHour(rate, flakes, catchChance) : 0;
 
   const catchStats =
@@ -76,11 +94,23 @@ export function SnowflakeCalc() {
       : null;
   const goldStats =
     ready && goldLevel < GOLD_MAX
-      ? upgradeStats(current, incomePerHour(rate, expectedFlakes(goldLevel + 1, multLevel), catchChance), goldCost(goldLevel))
+      ? upgradeStats(current, incomePerHour(rate, expectedFlakes(goldLevel + 1, multLevel, rainLevel, rainMultLevel), catchChance), goldCost(goldLevel))
       : null;
   const multStats =
-    ready && multLevel === 0
-      ? upgradeStats(current, incomePerHour(rate, expectedFlakes(goldLevel, 1), catchChance), GOLD_MULT_LEVEL0_COST)
+    ready && multLevel < GOLD_MULT_MAX
+      ? upgradeStats(current, incomePerHour(rate, expectedFlakes(goldLevel, multLevel + 1, rainLevel, rainMultLevel), catchChance), goldMultCost(multLevel))
+      : null;
+  const rainStats =
+    ready && rainLevel < RAIN_MAX
+      ? upgradeStats(current, incomePerHour(rate, expectedFlakes(goldLevel, multLevel, rainLevel + 1, rainMultLevel), catchChance), rainCost(rainLevel))
+      : null;
+  const rainMultStats =
+    ready && rainMultLevel === 0
+      ? upgradeStats(
+          current,
+          incomePerHour(rate, expectedFlakes(goldLevel, multLevel, rainLevel, 1), catchChance),
+          RAIN_MULT_LEVEL0_COST,
+        )
       : null;
 
   const options: Array<[string, UpgradeStats | null]> = [
@@ -88,6 +118,8 @@ export function SnowflakeCalc() {
     ["+5% Snowfall Rate", snowStats],
     ["+2% Golden Snowflakes", goldStats],
     ["+1x Golden Snowflake Multiplier", multStats],
+    ["+1% Rainbow Snowflakes", rainStats],
+    ["+1x Rainbow Snowflake Multiplier", rainMultStats],
   ];
   const winner = bestPer(options);
   const ranked = options.flatMap(([name, stats]) => (stats ? [[name, stats] as const] : []));
@@ -167,10 +199,11 @@ export function SnowflakeCalc() {
               ? "—"
               : goldLevel >= GOLD_MAX
                 ? "Level capped"
-                : `${goldLevel * 2}%  →  ${(goldLevel + 1) * 2}% at ${goldValue(multLevel)}×`
+                : `${goldLevel * 2}%  →  ${(goldLevel + 1) * 2}% at ${goldValue(multLevel)}x`
           }
           stats={goldStats}
           best={goldStats != null && goldStats.per === winner}
+          tone="gold"
         />
         <Card
           label="+1x Golden Snowflake Multiplier"
@@ -182,12 +215,45 @@ export function SnowflakeCalc() {
               ? "—"
               : multLevel >= GOLD_MULT_MAX
                 ? "Level capped"
-                : multLevel === 0
-                  ? `${goldValue(0)}×  →  ${goldValue(1)}× at ${goldLevel * 2}%`
-                  : "Price ratio unknown past level 0"
+                : `${goldValue(multLevel)}x  →  ${goldValue(multLevel + 1)}x, rainbow ${rainWorth(multLevel, rainMultLevel)}x  →  ${rainWorth(multLevel + 1, rainMultLevel)}x`
           }
           stats={multStats}
           best={multStats != null && multStats.per === winner}
+          tone="gold"
+        />
+        <Card
+          label="+1% Rainbow Snowflakes"
+          max={RAIN_MAX}
+          value={state.rainLevel}
+          onChange={(value) => setLevel("rainLevel", value)}
+          step={
+            !ready
+              ? "—"
+              : rainLevel >= RAIN_MAX
+                ? "Level capped"
+                : `${rainLevel}%  →  ${rainLevel + 1}% at ${rainWorth(multLevel, rainMultLevel)}x`
+          }
+          stats={rainStats}
+          best={rainStats != null && rainStats.per === winner}
+          tone="rain"
+        />
+        <Card
+          label="+1x Rainbow Snowflake Multiplier"
+          max={RAIN_MULT_MAX}
+          value={state.rainMultLevel}
+          onChange={(value) => setLevel("rainMultLevel", value)}
+          step={
+            !ready
+              ? "—"
+              : rainMultLevel >= RAIN_MULT_MAX
+                ? "Level capped"
+                : rainMultLevel === 0
+                  ? `${rainMult(rainMultLevel)}x  →  ${rainMult(rainMultLevel + 1)}x, worth ${rainWorth(multLevel, rainMultLevel)}x  →  ${rainWorth(multLevel, rainMultLevel + 1)}x`
+                  : "Price ratio unknown past level 0"
+          }
+          stats={rainMultStats}
+          best={rainMultStats != null && rainMultStats.per === winner}
+          tone="rain"
         />
       </div>
 
@@ -228,9 +294,11 @@ function Card(props: {
   step: string;
   stats: UpgradeStats | null;
   best: boolean;
+  tone?: "gold" | "rain";
 }) {
+  const toneClass = props.tone === "gold" ? " isGold" : props.tone === "rain" ? " isRain" : "";
   return (
-    <section className={props.best ? "snowPanel snowCard isBest" : "snowPanel snowCard"}>
+    <section className={`snowPanel snowCard${toneClass}${props.best ? " isBest" : ""}`}>
       <div className="snowCardHead">
         <h2>{props.label}</h2>
         <span className="snowPer">
