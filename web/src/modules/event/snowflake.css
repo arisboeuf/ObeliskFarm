@@ -236,6 +236,56 @@
   font-size: 13px;
 }
 
+.snowOrderToggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  text-align: left;
+}
+
+.snowOrderBody {
+  margin-top: 6px;
+}
+
+.snowOrderNote {
+  margin: 0 0 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.snowOrderScroll {
+  max-height: 280px;
+  overflow: auto;
+}
+
+.snowOrder table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.snowOrder th,
+.snowOrder td {
+  padding: 3px 4px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+}
+
+.snowOrder th:nth-child(n + 3),
+.snowOrder td:nth-child(n + 3) {
+  text-align: right;
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
 .snowVerdict.isWait {
   background: #fff8e1;
   border-color: #f9a825;

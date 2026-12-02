@@ -11,6 +11,7 @@ import {
   RAIN_MULT_LEVEL0_COST,
   RAIN_MULT_MAX,
   SNOW_MAX,
+  buyOrder,
   catchCost,
   expectedFlakes,
   goldCost,
@@ -61,6 +62,7 @@ function bestPer(options: Array<[string, UpgradeStats | null]>): number | null {
 }
 
 export function SnowflakeCalc() {
+  const [orderOpen, setOrderOpen] = useState(false);
   const [state, setState] = useState<SnowflakeState>(() => {
     const saved = loadJson<Partial<SnowflakeState>>(STORAGE_KEY);
     return { ...DEFAULT_STATE, ...saved };
@@ -258,6 +260,59 @@ export function SnowflakeCalc() {
       </div>
 
       <div className={verdictWait ? "snowVerdict isWait" : "snowVerdict"}>{verdict}</div>
+
+      <section className="snowPanel snowOrder">
+        <button type="button" className="snowOrderToggle" aria-expanded={orderOpen} onClick={() => setOrderOpen((open) => !open)}>
+          <span>{orderOpen ? "▼" : "▶"}</span>
+          Buy order
+        </button>
+        {orderOpen && ready ? (
+          <BuyOrder
+            steps={buyOrder({
+              catch: catchLevel,
+              snow: snowLevel,
+              gold: goldLevel,
+              goldMult: multLevel,
+              rain: rainLevel,
+              rainMult: rainMultLevel,
+            })}
+          />
+        ) : null}
+      </section>
+    </div>
+  );
+}
+
+function BuyOrder(props: { steps: ReturnType<typeof buyOrder> }) {
+  return (
+    <div className="snowOrderBody">
+      <p className="snowOrderNote">Each row is the next purchase with the highest gain per snowflake. Rainbow multiplier prices after the first buy are unknown, so later levels of that upgrade are left out.</p>
+      <div className="snowOrderScroll">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Upgrade</th>
+              <th>Level</th>
+              <th>Cost</th>
+              <th>+ / h</th>
+            </tr>
+          </thead>
+          <tbody>
+            {props.steps.map((step, index) => (
+              <tr key={`${step.name}-${step.nextLevel}`}>
+                <td>{index + 1}</td>
+                <td>{step.name}</td>
+                <td>
+                  {step.nextLevel}/{step.max}
+                </td>
+                <td>{fmt(step.cost, 0)}</td>
+                <td>+{fmt(step.per, 3)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
