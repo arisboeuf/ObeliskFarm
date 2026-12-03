@@ -175,31 +175,26 @@
 }
 
 .snowPanel.snowCard.isBest {
+  position: relative;
   border: 2px solid transparent;
-  background:
-    linear-gradient(var(--panel), var(--panel)) padding-box,
-    conic-gradient(from var(--snow-angle), #2e7d32 0deg 36deg, rgba(46, 125, 50, 0.28) 36deg 360deg) border-box;
+}
+
+.snowCard.isBest::before {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  padding: 2px;
+  background: conic-gradient(from var(--snow-angle), #2e7d32 0deg 36deg, rgba(46, 125, 50, 0.28) 36deg 360deg);
   animation: snowTrace 3.2s linear infinite;
-}
-
-.snowPanel.snowCard.isGold.isBest {
-  background:
-    linear-gradient(180deg, #fffaf0, #fff) padding-box,
-    conic-gradient(from var(--snow-angle), #2e7d32 0deg 36deg, rgba(46, 125, 50, 0.28) 36deg 360deg) border-box;
-}
-
-.snowPanel.snowCard.isRain.isBest {
-  background:
-    linear-gradient(
-      90deg,
-      rgba(229, 57, 53, 0.05),
-      rgba(251, 140, 0, 0.05),
-      rgba(249, 168, 37, 0.06),
-      rgba(67, 160, 71, 0.05),
-      rgba(30, 136, 229, 0.05),
-      rgba(142, 36, 170, 0.05)
-    ) padding-box,
-    conic-gradient(from var(--snow-angle), #2e7d32 0deg 36deg, rgba(46, 125, 50, 0.28) 36deg 360deg) border-box;
+  pointer-events: none;
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
 }
 
 @keyframes snowTrace {
@@ -210,9 +205,11 @@
 
 @media (prefers-reduced-motion: reduce) {
   .snowPanel.snowCard.isBest {
-    animation: none;
     border: 1px solid #2e7d32;
-    background: var(--panel);
+  }
+
+  .snowCard.isBest::before {
+    content: none;
   }
 }
 

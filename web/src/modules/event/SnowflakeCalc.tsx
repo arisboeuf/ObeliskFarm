@@ -8,7 +8,6 @@ import {
   GOLD_MAX,
   GOLD_MULT_MAX,
   RAIN_MAX,
-  RAIN_MULT_LEVEL0_COST,
   RAIN_MULT_MAX,
   SNOW_MAX,
   buyOrder,
@@ -21,6 +20,7 @@ import {
   parseLevel,
   rainCost,
   rainMult,
+  rainMultCost,
   rainWorth,
   snowCost,
   snowRate,
@@ -107,11 +107,11 @@ export function SnowflakeCalc() {
       ? upgradeStats(current, incomePerHour(rate, expectedFlakes(goldLevel, multLevel, rainLevel + 1, rainMultLevel), catchChance), rainCost(rainLevel))
       : null;
   const rainMultStats =
-    ready && rainMultLevel === 0
+    ready && rainMultLevel < RAIN_MULT_MAX
       ? upgradeStats(
           current,
-          incomePerHour(rate, expectedFlakes(goldLevel, multLevel, rainLevel, 1), catchChance),
-          RAIN_MULT_LEVEL0_COST,
+          incomePerHour(rate, expectedFlakes(goldLevel, multLevel, rainLevel, rainMultLevel + 1), catchChance),
+          rainMultCost(rainMultLevel),
         )
       : null;
 
@@ -249,9 +249,7 @@ export function SnowflakeCalc() {
               ? "—"
               : rainMultLevel >= RAIN_MULT_MAX
                 ? "Level capped"
-                : rainMultLevel === 0
-                  ? `${rainMult(rainMultLevel)}x  →  ${rainMult(rainMultLevel + 1)}x, worth ${rainWorth(multLevel, rainMultLevel)}x  →  ${rainWorth(multLevel, rainMultLevel + 1)}x`
-                  : "Price ratio unknown past level 0"
+                : `${rainMult(rainMultLevel)}x  →  ${rainMult(rainMultLevel + 1)}x, worth ${rainWorth(multLevel, rainMultLevel)}x  →  ${rainWorth(multLevel, rainMultLevel + 1)}x`
           }
           stats={rainMultStats}
           best={rainMultStats != null && rainMultStats.per === winner}
@@ -286,7 +284,7 @@ export function SnowflakeCalc() {
 function BuyOrder(props: { steps: ReturnType<typeof buyOrder> }) {
   return (
     <div className="snowOrderBody">
-      <p className="snowOrderNote">Each row is the next purchase with the highest gain per snowflake. Rainbow multiplier prices after the first buy are unknown, so later levels of that upgrade are left out.</p>
+      <p className="snowOrderNote">Each row is the next purchase with the highest gain per snowflake.</p>
       <div className="snowOrderScroll">
         <table>
           <thead>

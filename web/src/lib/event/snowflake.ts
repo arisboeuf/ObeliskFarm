@@ -11,7 +11,6 @@ export const RAIN_PER_LEVEL = 0.01;
 export const RAIN_MULT_BASE = 5;
 export const RAIN_MAX = 10;
 export const RAIN_MULT_MAX = 15;
-export const RAIN_MULT_LEVEL0_COST = 1000;
 export const CATCH_MAX = 25;
 export const SNOW_MAX = 20;
 export const GOLD_MAX = 15;
@@ -24,6 +23,7 @@ const GOLD_COST_BASE = 100;
 const GOLD_COST_RATIO = 1.4;
 const GOLD_MULT_COST_BASE = 250;
 const RAIN_COST_BASE = 500;
+const RAIN_MULT_COST_BASE = 1000;
 
 export function levelCost(base: number, ratio: number, level: number): number {
   return Math.floor(base * ratio ** level + 0.5);
@@ -47,6 +47,10 @@ export function goldMultCost(level: number): number {
 
 export function rainCost(level: number): number {
   return levelCost(RAIN_COST_BASE, GOLD_COST_RATIO, level);
+}
+
+export function rainMultCost(level: number): number {
+  return levelCost(RAIN_MULT_COST_BASE, GOLD_COST_RATIO, level);
 }
 
 export function goldValue(multiplierLevel: number): number {
@@ -163,7 +167,7 @@ export function buyOrder(start: SnowLevels): BuyStep[] {
     if (levels.gold < GOLD_MAX) offer("gold", "gold", GOLD_MAX, goldCost(levels.gold));
     if (levels.goldMult < GOLD_MULT_MAX) offer("goldMult", "goldMult", GOLD_MULT_MAX, goldMultCost(levels.goldMult));
     if (levels.rain < RAIN_MAX) offer("rain", "rain", RAIN_MAX, rainCost(levels.rain));
-    if (levels.rainMult === 0) offer("rainMult", "rainMult", RAIN_MULT_MAX, RAIN_MULT_LEVEL0_COST);
+    if (levels.rainMult < RAIN_MULT_MAX) offer("rainMult", "rainMult", RAIN_MULT_MAX, rainMultCost(levels.rainMult));
     if (options.length === 0) break;
     options.sort((a, b) => b.step.per - a.step.per || a.step.cost - b.step.cost);
     const best = options[0];
