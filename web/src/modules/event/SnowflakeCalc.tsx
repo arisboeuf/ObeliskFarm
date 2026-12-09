@@ -38,7 +38,8 @@ type SnowflakeState = {
   rainMultLevel: string;
 };
 
-const STORAGE_KEY = "obeliskfarm:web:snowflake_levels:v3";
+const STORAGE_KEY = "obeliskfarm:web:snowflake_levels:v4";
+const LEGACY_STORAGE_KEY = "obeliskfarm:web:snowflake_levels:v3";
 const DEFAULT_STATE: SnowflakeState = {
   catchLevel: "11",
   snowLevel: "12",
@@ -47,6 +48,41 @@ const DEFAULT_STATE: SnowflakeState = {
   rainLevel: "1",
   rainMultLevel: "0",
 };
+
+type SnowflakeBundle = {
+  corrupt: boolean;
+  normal: SnowflakeState;
+  corruptLevels: SnowflakeState | null;
+};
+
+function freshCorrupt(catchLevel: string): SnowflakeState {
+  return {
+    catchLevel,
+    snowLevel: "0",
+    goldLevel: "0",
+    multLevel: "0",
+    rainLevel: "0",
+    rainMultLevel: "0",
+  };
+}
+
+function loadBundle(): SnowflakeBundle {
+  const saved = loadJson<Partial<SnowflakeBundle>>(STORAGE_KEY);
+  if (saved?.normal) {
+    const corruptLevels = saved.corruptLevels ? { ...DEFAULT_STATE, ...saved.corruptLevels } : null;
+    return {
+      corrupt: Boolean(saved.corrupt) && corruptLevels != null,
+      normal: { ...DEFAULT_STATE, ...saved.normal },
+      corruptLevels,
+    };
+  }
+  const legacy = loadJson<Partial<SnowflakeState>>(LEGACY_STORAGE_KEY);
+  return {
+    corrupt: false,
+    normal: { ...DEFAULT_STATE, ...legacy },
+    corruptLevels: null,
+  };
+}
 
 function fmt(value: number | null, digits = 2): string {
   if (value == null || !Number.isFinite(value)) return "—";
@@ -63,14 +99,12 @@ function bestPer(options: Array<[string, UpgradeStats | null]>): number | null {
 
 export function SnowflakeCalc() {
   const [orderOpen, setOrderOpen] = useState(false);
-  const [state, setState] = useState<SnowflakeState>(() => {
-    const saved = loadJson<Partial<SnowflakeState>>(STORAGE_KEY);
-    return { ...DEFAULT_STATE, ...saved };
-  });
+  const [bundle, setBundle] = useState<SnowflakeBundle>(loadBundle);
+  const state = bundle.corrupt && bundle.corruptLevels ? bundle.corruptLevels : bundle.normal;
 
   useEffect(() => {
-    saveJson(STORAGE_KEY, state);
-  }, [state]);
+    saveJson(STORAGE_KEY, bundle);
+  }, [bundle]);
 
   const catchLevel = parseLevel(state.catchLevel, CATCH_MAX);
   const snowLevel = parseLevel(state.snowLevel, SNOW_MAX);
@@ -148,17 +182,43 @@ export function SnowflakeCalc() {
   }
 
   function setLevel(key: keyof SnowflakeState, value: string) {
-    setState((prev) => ({ ...prev, [key]: value }));
+    setBundle((prev) => {
+      if (prev.corrupt && prev.corruptLevels) {
+        return { ...prev, corruptLevels: { ...prev.corruptLevels, [key]: value } };
+      }
+      return { ...prev, normal: { ...prev.normal, [key]: value } };
+    });
+  }
+
+  function setCorrupt(on: boolean) {
+    setBundle((prev) => {
+      if (!on) return { ...prev, corrupt: false };
+      if (prev.corruptLevels) return { ...prev, corrupt: true };
+      return { ...prev, corrupt: true, corruptLevels: freshCorrupt(prev.normal.catchLevel) };
+    });
   }
 
   return (
     <div className="snowPage">
-      <h1 className="snowTitle">
-        Snowflake upgrade calculator <span className="snowWip">Work-In-Progress</span>
-      </h1>
+      <div className="snowHead">
+        <h1 className="snowTitle">
+          Snowflake upgrade calculator <span className="snowWip">Work-In-Progress</span>
+        </h1>
+        <button
+          type="button"
+          className={bundle.corrupt ? "snowCorruptToggle isOn" : "snowCorruptToggle"}
+          aria-pressed={bundle.corrupt}
+          onClick={() => setCorrupt(!bundle.corrupt)}
+        >
+          Corrupt?
+          <span className="snowCorruptTrack" aria-hidden="true">
+            <span className="snowCorruptKnob" />
+          </span>
+        </button>
+      </div>
       <p className="snowGoal">Goal: Maximize Snowflake gains without tapping</p>
       <p className="snowNow">
-        <span className="snowFlake" aria-hidden="true">
+        <span className={bundle.corrupt ? "snowFlake isCorrupt" : "snowFlake"} aria-hidden="true">
           ❄️
         </span>
         <span className="snowNowValue">{ready ? fmt(current) : "—"}</span>

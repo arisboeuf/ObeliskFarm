@@ -7,10 +7,70 @@
   gap: 8px;
 }
 
+.snowHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 .snowTitle {
   margin: 0;
   font-size: 18px;
   font-weight: 800;
+}
+
+.snowCorruptToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.snowCorruptToggle.isOn {
+  color: #6a1b9a;
+}
+
+.snowCorruptTrack {
+  position: relative;
+  width: 32px;
+  height: 18px;
+  border-radius: 999px;
+  background: #d5dbe3;
+}
+
+.snowCorruptKnob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(31, 41, 51, 0.28);
+  transition: transform 0.15s ease;
+}
+
+.snowCorruptToggle.isOn .snowCorruptTrack {
+  background: #7b1fa2;
+}
+
+.snowCorruptToggle.isOn .snowCorruptKnob {
+  transform: translateX(14px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .snowCorruptKnob {
+    transition: none;
+  }
 }
 
 .snowWip {
@@ -37,6 +97,10 @@
 .snowFlake {
   font-size: 20px;
   line-height: 1;
+}
+
+.snowFlake.isCorrupt {
+  filter: sepia(1) saturate(6) hue-rotate(250deg) brightness(0.9);
 }
 
 .snowNowValue {
