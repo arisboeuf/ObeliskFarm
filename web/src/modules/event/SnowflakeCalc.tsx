@@ -3,13 +3,8 @@ import { loadJson, saveJson } from "../../lib/storage";
 import {
   BASE_HIGH,
   BASE_LOW,
-  CATCH_MAX,
   CATCH_PER_LEVEL,
-  GOLD_MAX,
-  GOLD_MULT_MAX,
-  RAIN_MAX,
-  RAIN_MULT_MAX,
-  SNOW_MAX,
+  snowCaps,
   buyOrder,
   catchCost,
   expectedFlakes,
@@ -101,17 +96,18 @@ export function SnowflakeCalc() {
   const [orderOpen, setOrderOpen] = useState(false);
   const [bundle, setBundle] = useState<SnowflakeBundle>(loadBundle);
   const state = bundle.corrupt && bundle.corruptLevels ? bundle.corruptLevels : bundle.normal;
+  const caps = snowCaps(bundle.corrupt);
 
   useEffect(() => {
     saveJson(STORAGE_KEY, bundle);
   }, [bundle]);
 
-  const catchLevel = parseLevel(state.catchLevel, CATCH_MAX);
-  const snowLevel = parseLevel(state.snowLevel, SNOW_MAX);
-  const goldLevel = parseLevel(state.goldLevel, GOLD_MAX);
-  const multLevel = parseLevel(state.multLevel, GOLD_MULT_MAX);
-  const rainLevel = parseLevel(state.rainLevel, RAIN_MAX);
-  const rainMultLevel = parseLevel(state.rainMultLevel, RAIN_MULT_MAX);
+  const catchLevel = parseLevel(state.catchLevel, caps.catch);
+  const snowLevel = parseLevel(state.snowLevel, caps.snow);
+  const goldLevel = parseLevel(state.goldLevel, caps.gold);
+  const multLevel = parseLevel(state.multLevel, caps.goldMult);
+  const rainLevel = parseLevel(state.rainLevel, caps.rain);
+  const rainMultLevel = parseLevel(state.rainMultLevel, caps.rainMult);
   const ready =
     catchLevel != null && snowLevel != null && goldLevel != null && multLevel != null && rainLevel != null && rainMultLevel != null;
 
@@ -121,27 +117,27 @@ export function SnowflakeCalc() {
   const current = ready ? incomePerHour(rate, flakes, catchChance) : 0;
 
   const catchStats =
-    ready && catchLevel < CATCH_MAX
+    ready && catchLevel < caps.catch
       ? upgradeStats(current, incomePerHour(rate, flakes, (CATCH_PER_LEVEL * (catchLevel + 1)) / 100), catchCost(catchLevel))
       : null;
   const snowStats =
-    ready && snowLevel < SNOW_MAX
+    ready && snowLevel < caps.snow
       ? upgradeStats(current, incomePerHour(snowRate(snowLevel + 1), flakes, catchChance), snowCost(snowLevel))
       : null;
   const goldStats =
-    ready && goldLevel < GOLD_MAX
+    ready && goldLevel < caps.gold
       ? upgradeStats(current, incomePerHour(rate, expectedFlakes(goldLevel + 1, multLevel, rainLevel, rainMultLevel), catchChance), goldCost(goldLevel))
       : null;
   const multStats =
-    ready && multLevel < GOLD_MULT_MAX
+    ready && multLevel < caps.goldMult
       ? upgradeStats(current, incomePerHour(rate, expectedFlakes(goldLevel, multLevel + 1, rainLevel, rainMultLevel), catchChance), goldMultCost(multLevel))
       : null;
   const rainStats =
-    ready && rainLevel < RAIN_MAX
+    ready && rainLevel < caps.rain
       ? upgradeStats(current, incomePerHour(rate, expectedFlakes(goldLevel, multLevel, rainLevel + 1, rainMultLevel), catchChance), rainCost(rainLevel))
       : null;
   const rainMultStats =
-    ready && rainMultLevel < RAIN_MULT_MAX
+    ready && rainMultLevel < caps.rainMult
       ? upgradeStats(
           current,
           incomePerHour(rate, expectedFlakes(goldLevel, multLevel, rainLevel, rainMultLevel + 1), catchChance),
@@ -229,22 +225,22 @@ export function SnowflakeCalc() {
       <div className="snowStack">
         <Card
           label="+4% Snowflake Auto Catch"
-          max={CATCH_MAX}
+          max={caps.catch}
           value={state.catchLevel}
           onChange={(value) => setLevel("catchLevel", value)}
-          step={!ready ? "—" : catchLevel >= CATCH_MAX ? "Level capped" : `${CATCH_PER_LEVEL * catchLevel}%  →  ${CATCH_PER_LEVEL * (catchLevel + 1)}%`}
+          step={!ready ? "—" : catchLevel >= caps.catch ? "Level capped" : `${CATCH_PER_LEVEL * catchLevel}%  →  ${CATCH_PER_LEVEL * (catchLevel + 1)}%`}
           stats={catchStats}
           best={catchStats != null && catchStats.per === winner}
         />
         <Card
           label="+5% Snowfall Rate"
-          max={SNOW_MAX}
+          max={caps.snow}
           value={state.snowLevel}
           onChange={(value) => setLevel("snowLevel", value)}
           step={
             !ready
               ? "—"
-              : snowLevel >= SNOW_MAX
+              : snowLevel >= caps.snow
                 ? "Level capped"
                 : `${fmt(BASE_LOW / rate, 1)}–${fmt(BASE_HIGH / rate, 1)} s  →  ${fmt(BASE_LOW / snowRate(snowLevel + 1), 1)}–${fmt(BASE_HIGH / snowRate(snowLevel + 1), 1)} s`
           }
@@ -253,13 +249,13 @@ export function SnowflakeCalc() {
         />
         <Card
           label="+2% Golden Snowflakes"
-          max={GOLD_MAX}
+          max={caps.gold}
           value={state.goldLevel}
           onChange={(value) => setLevel("goldLevel", value)}
           step={
             !ready
               ? "—"
-              : goldLevel >= GOLD_MAX
+              : goldLevel >= caps.gold
                 ? "Level capped"
                 : `${goldLevel * 2}%  →  ${(goldLevel + 1) * 2}% at ${goldValue(multLevel)}x`
           }
@@ -269,13 +265,13 @@ export function SnowflakeCalc() {
         />
         <Card
           label="+1x Golden Snowflake Multiplier"
-          max={GOLD_MULT_MAX}
+          max={caps.goldMult}
           value={state.multLevel}
           onChange={(value) => setLevel("multLevel", value)}
           step={
             !ready
               ? "—"
-              : multLevel >= GOLD_MULT_MAX
+              : multLevel >= caps.goldMult
                 ? "Level capped"
                 : `${goldValue(multLevel)}x  →  ${goldValue(multLevel + 1)}x, rainbow ${rainWorth(multLevel, rainMultLevel)}x  →  ${rainWorth(multLevel + 1, rainMultLevel)}x`
           }
@@ -285,13 +281,13 @@ export function SnowflakeCalc() {
         />
         <Card
           label="+1% Rainbow Snowflakes"
-          max={RAIN_MAX}
+          max={caps.rain}
           value={state.rainLevel}
           onChange={(value) => setLevel("rainLevel", value)}
           step={
             !ready
               ? "—"
-              : rainLevel >= RAIN_MAX
+              : rainLevel >= caps.rain
                 ? "Level capped"
                 : `${rainLevel}%  →  ${rainLevel + 1}% at ${rainWorth(multLevel, rainMultLevel)}x`
           }
@@ -301,13 +297,13 @@ export function SnowflakeCalc() {
         />
         <Card
           label="+1x Rainbow Snowflake Multiplier"
-          max={RAIN_MULT_MAX}
+          max={caps.rainMult}
           value={state.rainMultLevel}
           onChange={(value) => setLevel("rainMultLevel", value)}
           step={
             !ready
               ? "—"
-              : rainMultLevel >= RAIN_MULT_MAX
+              : rainMultLevel >= caps.rainMult
                 ? "Level capped"
                 : `${rainMult(rainMultLevel)}x  →  ${rainMult(rainMultLevel + 1)}x, worth ${rainWorth(multLevel, rainMultLevel)}x  →  ${rainWorth(multLevel, rainMultLevel + 1)}x`
           }
@@ -326,14 +322,17 @@ export function SnowflakeCalc() {
         </button>
         {orderOpen && ready ? (
           <BuyOrder
-            steps={buyOrder({
-              catch: catchLevel,
-              snow: snowLevel,
-              gold: goldLevel,
-              goldMult: multLevel,
-              rain: rainLevel,
-              rainMult: rainMultLevel,
-            })}
+            steps={buyOrder(
+              {
+                catch: catchLevel,
+                snow: snowLevel,
+                gold: goldLevel,
+                goldMult: multLevel,
+                rain: rainLevel,
+                rainMult: rainMultLevel,
+              },
+              caps,
+            )}
           />
         ) : null}
       </section>
