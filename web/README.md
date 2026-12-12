@@ -51,4 +51,5 @@ The simulator counts idle stats and the Enrage, Flurry, and Quake cooldowns. Cli
 
 - Saves are stored automatically in the browser (`localStorage`).
 - All calculations run client-side (no server required).
+- In-game JSON export → ObeliskFarm field mapping: [docs/iom-json-export.md](docs/iom-json-export.md).
 
